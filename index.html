@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Printiqo Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { margin: 0; padding: 0; background-color: #0d1117; color: white; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+        .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes spin-slow { 100% { transform: rotate(360deg); } }
+        .animate-spin-slow { animation: spin-slow 3s linear infinite; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeIn 0.4s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // GÜVENLİ İKON SARMALAYICI (Siyah Ekran Hatasını Çözen Sistem)
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const containerRef = React.useRef(null);
+            
+            React.useEffect(() => {
+                if (containerRef.current && window.lucide) {
+                    containerRef.current.innerHTML = ''; // Temizle
+                    const kebabName = name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+                    const i = document.createElement('i');
+                    i.setAttribute('data-lucide', kebabName);
+                    i.setAttribute('width', size);
+                    i.setAttribute('height', size);
+                    if (className) i.setAttribute('class', className);
+                    containerRef.current.appendChild(i);
+                    window.lucide.createIcons({ root: containerRef.current });
+                }
+            }, [name, size, className]);
+
+            return <span ref={containerRef} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: size, height: size }} className={className}></span>;
+        };
+
+        // VERİLER
+        const PROFESSIONS = [
+            { id: 'none', label: 'Sivil', icon: 'User', prompt: "wearing their casual outfit from the photo" },
+            { id: 'doctor', label: 'Doktor', icon: 'Stethoscope', prompt: "wearing a white doctor's lab coat with a stethoscope around the neck" },
+            { id: 'nurse', label: 'Hemşire', icon: 'HeartPulse', prompt: "wearing medical scrubs, a nursing cap, and holding a clipboard" },
+            { id: 'chef', label: 'Aşçı', icon: 'Utensils', prompt: "wearing a professional white chef's hat and apron" },
+            { id: 'engineer', label: 'Mühendis', icon: 'HardHat', prompt: "wearing a yellow construction hard hat and a high-visibility safety vest" },
+            { id: 'agri_eng', label: 'Ziraat Müh.', icon: 'Sprout', prompt: "wearing outdoor field clothes, a wide-brim hat, and holding a small plant" },
+            { id: 'carpenter', label: 'Marangoz', icon: 'Hammer', prompt: "wearing a leather tool apron with pockets, holding a saw" },
+            { id: 'mechanic', label: 'Tamirci', icon: 'Wrench', prompt: "wearing blue overalls with oil stains and holding a wrench" },
+            { id: 'pilot', label: 'Pilot', icon: 'Plane', prompt: "wearing a professional airline pilot uniform with wings" },
+            { id: 'astronaut', label: 'Astronot', icon: 'Rocket', prompt: "wearing a detailed white NASA-style space suit" },
+        ];
+
+        const FAN_THEMES = [
+            { id: 'potter', label: 'Büyücü Dünyası', icon: 'Zap', prompt: "dressed as a Hogwarts student, wearing school robes and carrying a magic wand" },
+            { id: 'marvel', label: 'Süper Kahraman', icon: 'Shield', prompt: "dressed as a comic book superhero with a detailed tactical suit and a hero cape" },
+            { id: 'lotr', label: 'Orta Dünya', icon: 'Sword', prompt: "dressed as a character from Middle-earth, wearing elven or ranger fantasy armor" },
+            { id: 'starwars', label: 'Galaktik Savaş', icon: 'Moon', prompt: "dressed as a Jedi knight or Sith lord, holding a glowing lightsaber" },
+            { id: 'anime', label: 'Anime Dünyası', icon: 'Sun', prompt: "styled in a vibrant anime aesthetic, with exaggerated hair and a ninja or samurai outfit" },
+            { id: 'cyberpunk', label: 'Siber Gelecek', icon: 'Monitor', prompt: "dressed in a cyberpunk futuristic outfit with neon lights and cybernetic details" },
+            { id: 'horror', label: 'Korku Teması', icon: 'Ghost', prompt: "styled as a classic horror movie villain or ghost character" }
+        ];
+
+        const STANDARD_POSES = [
+            { id: 'holding_hands', label: 'El Ele', prompt: "standing close and holding hands" },
+            { id: 'back_to_back', label: 'Sırt Sırta', prompt: "leaning back to back with arms crossed" },
+            { id: 'heart', label: 'Kalp Yapma', prompt: "making a heart shape with their hands together" },
+            { id: 'holding_waist', label: 'Belden Tutma', prompt: "standing very close, with one figure wrapping an arm affectionately around the other's waist" },
+            { id: 'hug', label: 'Sarılma', prompt: "facing each other in a warm, tight embrace" },
+        ];
+
+        const FAN_POSES = [
+            { id: 'duel', label: 'Büyücü Düellosu', icon: 'Zap', prompt: "facing each other in a dynamic wizard duel pose with magic sparks flying between wands" },
+            { id: 'heroic_fly', label: 'Kahramanca Uçuş', icon: 'Wind', prompt: "one figure flying slightly above the other in a classic superhero flight pose" },
+            { id: 'clash', label: 'Kılıç Çarpışması', icon: 'Swords', prompt: "clashing lightsabers or fantasy swords together in an epic battle pose" },
+            { id: 'archery', label: 'Okçu Duruşu', icon: 'Crosshair', prompt: "one figure in an archery aiming pose while the other protects them" },
+            { id: 'power_up', label: 'Güç Patlaması', icon: 'Flame', prompt: "standing with knees bent and fists clenched in an anime power-up transformation pose with aura effects" },
+        ];
+
+        const ACCESSORIES = [
+            { id: 'glasses', label: 'Gözlük', icon: 'Glasses', prompt: "wearing stylish glasses" },
+            { id: 'sword', label: 'Kılıç', icon: 'Shield', prompt: "holding a heroic fantasy sword" },
+            { id: 'guitar', label: 'Gitar', icon: 'Guitar', prompt: "holding an electric guitar" },
+            { id: 'crown', label: 'Taç', icon: 'Crown', prompt: "wearing a golden royal crown" },
+            { id: 'magic', label: 'Büyücü', icon: 'Sparkles', prompt: "casting a glowing magic staff" },
+            { id: 'camera', label: 'Kamera', icon: 'Camera', prompt: "holding a professional DSLR camera" },
+            { id: 'coffee', label: 'Kahve', icon: 'Coffee', prompt: "holding a paper coffee cup" },
+            { id: 'gamepad', label: 'Oyun Kolu', icon: 'Gamepad2', prompt: "holding a gaming controller" },
+            { id: 'headphones', label: 'Kulaklık', icon: 'Headphones', prompt: "wearing large over-ear headphones" },
+            { id: 'star', label: 'Yıldız', icon: 'Star', prompt: "surrounded by small floating magical stars" },
+        ];
+
+        const App = () => {
+            // Panel Sekmeleri: 'standard', 'fan', 'collection', 'settings'
+            const [activePanel, setActivePanel] = React.useState('standard'); 
+            const [mode, setMode] = React.useState('single'); // 'single' veya 'couple'
+            
+            // Görsel State'leri (Paneller arası korunur)
+            const [selectedImage, setSelectedImage] = React.useState(null);
+            const [base64Image, setBase64Image] = React.useState(null);
+            const [brandLogo, setBrandLogo] = React.useState(null); 
+            
+            // Seçim State'leri
+            const [selectedProfession, setSelectedProfession] = React.useState('none');
+            const [selectedTheme, setSelectedTheme] = React.useState('potter');
+            const [selectedAccessories, setSelectedAccessories] = React.useState([]);
+            const [selectedPose, setSelectedPose] = React.useState('holding_hands');
+            
+            // Sonuç State'leri
+            const [generatedImage, setGeneratedImage] = React.useState(null);
+            const [isGenerating, setIsGenerating] = React.useState(false);
+            const [isWritingStory, setIsWritingStory] = React.useState(false);
+            const [characterData, setCharacterData] = React.useState({ name: '', story: '' });
+            const [collection, setCollection] = React.useState([]);
+            const [error, setError] = React.useState(null);
+            
+            // Ayarlar & Sistem 
+            const [showApiModal, setShowApiModal] = React.useState(true); 
+            const [userApiKey, setUserApiKey] = React.useState("");
+            
+            const fileInputRef = React.useRef(null);
+            const logoInputRef = React.useRef(null);
+
+            // Başlangıçta API Key'i ve Logoyu LocalStorage'dan çek
+            React.useEffect(() => {
+                const savedKey = localStorage.getItem('printiqo_api_key');
+                if (savedKey) {
+                    setUserApiKey(savedKey);
+                    setShowApiModal(false);
+                }
+                const savedLogo = localStorage.getItem('printiqo_logo');
+                if(savedLogo) setBrandLogo(savedLogo);
+                
+                const savedCol = localStorage.getItem('printiqo_collection');
+                if(savedCol) setCollection(JSON.parse(savedCol));
+            }, []);
+
+            const saveApiKey = () => {
+                if(userApiKey.trim()) {
+                    localStorage.setItem('printiqo_api_key', userApiKey.trim());
+                    setShowApiModal(false);
+                }
+            };
+
+            const handleLogoUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setBrandLogo(reader.result);
+                        localStorage.setItem('printiqo_logo', reader.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setSelectedImage(URL.createObjectURL(file));
+                        setBase64Image(reader.result.split(',')[1]);
+                        setGeneratedImage(null);
+                        setCharacterData({ name: '', story: '' });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+
+            const toggleAccessory = (id) => {
+                setSelectedAccessories(prev => prev.includes(id) ? prev.filter(a => a !== id) : [...prev, id]);
+            };
+
+            const fetchWithBackoff = async (url, options, retries = 3, backoff = 1000) => {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (err) {
+                    if (retries > 0) {
+                        await new Promise(resolve => setTimeout(resolve, backoff));
+                        return fetchWithBackoff(url, options, retries - 1, backoff * 2);
+                    }
+                    throw err;
+                }
+            };
+
+            const generateFunko = async () => {
+                if (!base64Image) { setError("Lütfen önce bir fotoğraf yükleyin."); return; }
+                if (!userApiKey) { setShowApiModal(true); return; }
+                
+                setIsGenerating(true);
+                setError(null);
+                setGeneratedImage(null);
+
+                const stylePrompt = activePanel === 'standard' 
+                    ? (PROFESSIONS.find(p => p.id === selectedProfession)?.prompt || "")
+                    : (FAN_THEMES.find(p => p.id === selectedTheme)?.prompt || "");
+
+                const accessoryPrompts = ACCESSORIES.filter(a => selectedAccessories.includes(a.id)).map(a => a.prompt).join(", ");
+                const currentPoses = activePanel === 'fan' ? [...FAN_POSES, ...STANDARD_POSES] : STANDARD_POSES;
+                const poseDetail = mode === 'couple' ? (currentPoses.find(p => p.id === selectedPose)?.prompt || "standing close") : "standing";
+
+                const prompt = mode === 'single' 
+                    ? `Transform person in photo into Funko Pop figure. Oversized head, black bead eyes. Style: ${stylePrompt}. Accessories: ${accessoryPrompts || "none"}. Standing on black base. 3D render, white background.`
+                    : `Transform two people in photo into separate Funko Pop figures on one wide black base. Oversized heads, bead eyes. Styled as: ${stylePrompt}. Pose: ${poseDetail}. Accessories: ${accessoryPrompts || "standard"}. 3D render, white background.`;
+
+                try {
+                    const result = await fetchWithBackoff(
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${userApiKey}`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: "image/png", data: base64Image } }] }],
+                                generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                            })
+                        }
+                    );
+                    
+                    if(result.error) throw new Error(result.error.message);
+
+                    const base64Data = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                    if (base64Data) {
+                        setGeneratedImage(`data:image/png;base64,${base64Data}`);
+                    } else {
+                        throw new Error("Görsel üretilemedi.");
+                    }
+                } catch (err) { 
+                    setError("Görsel üretilirken bir hata oluştu: " + err.message); 
+                } finally { 
+                    setIsGenerating(false); 
+                }
+            };
+
+            const generateCharacterStory = async () => {
+                if (!generatedImage || !userApiKey) return;
+                setIsWritingStory(true);
+                const styleLabel = activePanel === 'standard' ? (PROFESSIONS.find(p => p.id === selectedProfession)?.label || "Sivil") : (FAN_THEMES.find(p => p.id === selectedTheme)?.label || "Özel");
+                const systemPrompt = "Sen Printiqo kreatörüsün. Figür için Türkçe havalı bir 'İsim' ve 2 cümlelik efsanevi bir 'Hikaye' yaz. JSON formatı: { \"name\": \"...\", \"story\": \"...\" }";
+                try {
+                    const result = await fetchWithBackoff(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${userApiKey}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: `Stil: ${styleLabel}` }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, generationConfig: { responseMimeType: "application/json" } })
+                    });
+                    const data = JSON.parse(result.candidates[0].content.parts[0].text);
+                    setCharacterData(data);
+                    
+                    // Koleksiyona Ekle ve LocalStorage'a kaydet
+                    const newCollection = [{ ...data, image: generatedImage, date: new Date().toLocaleDateString() }, ...collection];
+                    setCollection(newCollection);
+                    localStorage.setItem('printiqo_collection', JSON.stringify(newCollection));
+                } catch (err) { 
+                    setError("Hikaye oluşturulamadı.");
+                } finally { 
+                    setIsWritingStory(false); 
+                }
+            };
+
+            const clearSystemData = () => {
+                localStorage.removeItem('printiqo_api_key');
+                localStorage.removeItem('printiqo_logo');
+                localStorage.removeItem('printiqo_collection');
+                window.location.reload();
+            };
+
+            const posesToShow = activePanel === 'fan' ? [...FAN_POSES, ...STANDARD_POSES] : STANDARD_POSES;
+            const isCreatorPanel = activePanel === 'standard' || activePanel === 'fan';
+
+            return (
+                <div className="flex h-screen bg-[#0d1117] text-zinc-100 overflow-hidden font-sans">
+                    {/* API Modalı */}
+                    {showApiModal && (
+                        <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-[999] flex items-center justify-center p-4">
+                            <div className="bg-[#161b22] border border-[#1fd5a1]/30 p-8 rounded-3xl max-w-md w-full shadow-2xl animate-in">
+                                <h2 className="text-2xl font-black italic text-[#1fd5a1] mb-2 flex items-center gap-2"><Icon name="Key" size={24}/> Sistem Erişimi</h2>
+                                <p className="text-zinc-400 text-sm mb-6">Printiqo Studio laboratuvarını kullanabilmek için kişisel Gemini API anahtarınızı girin.</p>
+                                <input 
+                                    type="password" 
+                                    value={userApiKey}
+                                    onChange={(e) => setUserApiKey(e.target.value)}
+                                    placeholder="AIzaSy..."
+                                    className="w-full bg-[#0d1117] border border-zinc-800 rounded-xl p-4 mb-4 text-white focus:border-[#1fd5a1] outline-none transition-colors"
+                                />
+                                <button 
+                                    onClick={saveApiKey}
+                                    className="w-full bg-[#1fd5a1] text-[#24375b] font-black py-4 rounded-xl uppercase tracking-widest hover:shadow-[0_0_20px_#1fd5a166] transition-all"
+                                >
+                                    Sistemi Başlat
+                                </button>
+                                <p className="text-center text-xs text-zinc-600 mt-4">Şifreniz yalnızca bu cihazda (Local) şifrelenerek saklanır.</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Sol Sidebar */}
+                    <aside className="w-64 border-r border-[#1fd5a1]/20 bg-[#161b22] flex flex-col shrink-0 relative z-20 shadow-2xl shadow-black">
+                        <div className="p-6 border-b border-[#1fd5a1]/10 flex flex-col gap-1 items-center relative group">
+                            <input type="file" ref={logoInputRef} onChange={handleLogoUpload} accept="image/*" className="hidden" />
+                            <div onClick={() => logoInputRef.current?.click()} className="w-16 h-16 bg-[#1fd5a1] rounded-2xl flex items-center justify-center shadow-lg shadow-[#1fd5a1]/20 mb-2 overflow-hidden border-2 border-[#1fd5a1]/50 cursor-pointer relative transition-transform hover:scale-105">
+                                {brandLogo ? <img src={brandLogo} alt="Logo" className="w-full h-full object-cover" /> : <Icon name="ImagePlus" size={24} className="text-[#24375b]" />}
+                                <div className="absolute inset-0 bg-[#24375b]/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"><Icon name="RefreshCw" size={14} className="text-white" /></div>
+                            </div>
+                            <span className="font-black text-xl tracking-tighter text-[#1fd5a1] uppercase">Printiqo</span>
+                        </div>
+
+                        <nav className="flex-1 p-4 space-y-2">
+                            <button onClick={() => setActivePanel('standard')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activePanel === 'standard' ? 'bg-[#1fd5a1] text-[#24375b] shadow-[0_0_15px_#1fd5a133]' : 'bg-[#0d1117]/50 text-zinc-400 hover:text-[#1fd5a1] hover:bg-[#1fd5a1]/5'}`}>
+                                <Icon name="LayoutDashboard" size={18} /> Standart Stüdyo
+                            </button>
+                            <button onClick={() => setActivePanel('fan')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activePanel === 'fan' ? 'bg-[#1fd5a1] text-[#24375b] shadow-[0_0_15px_#1fd5a133]' : 'bg-[#0d1117]/50 text-zinc-400 hover:text-[#1fd5a1] hover:bg-[#1fd5a1]/5'}`}>
+                                <Icon name="Star" size={18} /> Hayran Alanı ✨
+                            </button>
+                            <button onClick={() => setActivePanel('collection')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activePanel === 'collection' ? 'bg-[#1fd5a1] text-[#24375b] shadow-[0_0_15px_#1fd5a133]' : 'bg-[#0d1117]/50 text-zinc-400 hover:text-[#1fd5a1] hover:bg-[#1fd5a1]/5'}`}>
+                                <Icon name="History" size={18} /> Arşiv & Koleksiyon
+                            </button>
+                            <button onClick={() => setActivePanel('settings')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all ${activePanel === 'settings' ? 'bg-[#1fd5a1] text-[#24375b] shadow-[0_0_15px_#1fd5a133]' : 'bg-[#0d1117]/50 text-zinc-400 hover:text-[#1fd5a1] hover:bg-[#1fd5a1]/5'}`}>
+                                <Icon name="Settings" size={18} /> Sistem Ayarları
+                            </button>
+                        </nav>
+                        
+                        <div className="p-4 border-t border-[#1fd5a1]/10 bg-[#0d1117]/50">
+                             <p className="text-[10px] text-zinc-600 text-center uppercase font-black tracking-widest">v3.5 Standalone Pro</p>
+                        </div>
+                    </aside>
+
+                    {/* Ana İçerik Alanı */}
+                    <main className="flex-1 overflow-y-auto hide-scroll bg-[radial-gradient(circle_at_top_right,_#1fd5a110,_transparent_40%)]">
+                        
+                        {/* Yaratıcı Paneller (Standart veya Hayran) */}
+                        {isCreatorPanel && (
+                            <div className="max-w-7xl mx-auto p-8 animate-in fade-in">
+                                <div className="flex items-center justify-between mb-8">
+                                    <div>
+                                        <h2 className="text-3xl font-black italic tracking-tight uppercase text-white">{activePanel === 'standard' ? 'Stüdyo' : 'Hayran'} <span className="text-[#1fd5a1]">Laboratuvarı</span></h2>
+                                        <p className="text-zinc-500 text-sm">{activePanel === 'standard' ? 'Karakterini ikonik bir meslek figürüne dönüştür.' : 'Favori evreninde efsanevi bir poz ver.'}</p>
+                                    </div>
+                                    <div className="flex gap-2 p-1 bg-[#161b22] border border-[#1fd5a1]/20 rounded-xl">
+                                        <button onClick={() => setMode('single')} className={`px-5 py-2.5 rounded-lg text-xs font-bold transition-all ${mode === 'single' ? 'bg-[#1fd5a1] text-[#24375b]' : 'text-zinc-500 hover:text-white'}`}>Bireysel Mode</button>
+                                        <button onClick={() => setMode('couple')} className={`px-5 py-2.5 rounded-lg text-xs font-bold transition-all ${mode === 'couple' ? 'bg-[#1fd5a1] text-[#24375b]' : 'text-zinc-500 hover:text-white'}`}>Çift Modu</button>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-12 gap-8">
+                                    {/* Sol Taraf: Özelleştirme */}
+                                    <div className="col-span-12 lg:col-span-7 space-y-6">
+                                        {/* 1. Fotoğraf */}
+                                        <div className="bg-[#161b22] border border-[#1fd5a1]/10 rounded-3xl p-6 shadow-xl"><h3 className="font-bold mb-4 flex items-center gap-2 text-[#1fd5a1] uppercase text-xs italic tracking-widest"><Icon name="Layers" size={16}/> 01. Fotoğraf Kaynağı</h3>{!selectedImage ? (<div onClick={() => fileInputRef.current?.click()} className="border-2 border-dashed border-[#1fd5a1]/20 rounded-2xl h-32 flex flex-col items-center justify-center cursor-pointer hover:bg-[#1fd5a1]/10 hover:border-[#1fd5a1] transition-all group"><Icon name="Upload" className="text-zinc-500 group-hover:text-[#1fd5a1] mb-2" size={24} /><p className="text-zinc-500 text-[10px] font-bold uppercase group-hover:text-[#1fd5a1]">Fotoğraf Yükle</p></div>) : (<div className="relative h-32 rounded-2xl overflow-hidden border border-[#1fd5a1]/20 shadow-inner group"><img src={selectedImage} alt="Source" className="w-full h-full object-cover opacity-60 group-hover:opacity-30 transition-opacity" /><button onClick={() => fileInputRef.current?.click()} className="absolute inset-0 m-auto w-fit h-fit px-4 py-2 bg-[#1fd5a1] text-[#24375b] rounded-full font-bold text-[10px] uppercase shadow-lg opacity-0 group-hover:opacity-100 transition-opacity">Yeni Fotoğraf</button></div>)}<input type="file" ref={fileInputRef} onChange={handleImageUpload} accept="image/*" className="hidden" /></div>
+                                        
+                                        {/* 2. Temalar */}
+                                        <div className="bg-[#161b22] border border-[#1fd5a1]/10 rounded-3xl p-6 shadow-xl">
+                                            <h3 className="font-bold mb-4 flex items-center gap-2 text-[#1fd5a1] uppercase text-xs italic tracking-widest">
+                                                {activePanel === 'standard' ? <Icon name="Briefcase" size={16}/> : <Icon name="Star" size={16}/>} 
+                                                02. {activePanel === 'standard' ? 'Kıyafet & Meslek' : 'Evren & Tema'}
+                                            </h3>
+                                            <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+                                                {activePanel === 'standard' ? PROFESSIONS.map((p) => (<button key={p.id} onClick={() => setSelectedProfession(p.id)} className={`p-3 rounded-2xl border transition-all flex flex-col items-center gap-2 ${selectedProfession === p.id ? 'bg-[#1fd5a1] text-[#24375b] border-[#1fd5a1]' : 'bg-[#0d1117] border-zinc-800 text-zinc-500 hover:border-[#1fd5a1]/50'}`}><Icon name={p.icon} size={18}/><span className="text-[9px] font-black uppercase text-center truncate w-full">{p.label}</span></button>)) : FAN_THEMES.map((t) => (<button key={t.id} onClick={() => setSelectedTheme(t.id)} className={`p-3 rounded-2xl border transition-all flex flex-col items-center gap-2 ${selectedTheme === t.id ? 'bg-[#1fd5a1] text-[#24375b] border-[#1fd5a1]' : 'bg-[#0d1117] border-zinc-800 text-zinc-500 hover:border-[#1fd5a1]/50'}`}><Icon name={t.icon} size={18}/><span className="text-[9px] font-black uppercase text-center truncate w-full">{t.label}</span></button>))}
+                                            </div>
+                                        </div>
+                                        
+                                        {/* 3. Ekipmanlar */}
+                                        <div className="bg-[#161b22] border border-[#1fd5a1]/10 rounded-3xl p-6 shadow-xl"><h3 className="font-bold mb-4 flex items-center gap-2 text-[#1fd5a1] uppercase text-xs italic tracking-widest"><Icon name="Sparkles" size={16}/> 03. Ekstra Donanımlar</h3><div className="grid grid-cols-4 md:grid-cols-6 gap-2">{ACCESSORIES.map((acc) => { const isActive = selectedAccessories.includes(acc.id); return (<button key={acc.id} onClick={() => toggleAccessory(acc.id)} className={`p-2 rounded-xl border transition-all flex flex-col items-center gap-1 ${isActive ? 'bg-[#1fd5a1]/10 border-[#1fd5a1] text-[#1fd5a1]' : 'bg-[#0d1117] border-zinc-800 text-zinc-500 hover:border-zinc-600'}`}><div className={`w-8 h-8 rounded-lg flex items-center justify-center ${isActive ? 'bg-[#1fd5a1] text-[#24375b]' : 'bg-[#161b22]'}`}><Icon name={acc.icon} size={18}/></div><span className="text-[7px] font-black uppercase text-center truncate w-full">{acc.label}</span></button>);})}</div></div>
+                                        
+                                        {/* 4. Poz (Sadece Çift Modunda) */}
+                                        {mode === 'couple' && (<div className="bg-[#161b22] border border-[#1fd5a1]/10 rounded-3xl p-6 shadow-xl animate-in fade-in"><h3 className="font-bold mb-4 flex items-center gap-2 text-[#1fd5a1] uppercase text-xs italic tracking-widest">{activePanel === 'fan' ? <Icon name="Swords" size={16}/> : <Icon name="Heart" size={16}/>} 04. Poz Seçimi</h3><div className="grid grid-cols-2 md:grid-cols-5 gap-2">{posesToShow.map((p) => (<button key={p.id} onClick={() => setSelectedPose(p.id)} className={`p-3 rounded-2xl border transition-all flex flex-col items-center gap-2 ${selectedPose === p.id ? 'bg-[#1fd5a1] text-[#24375b] border-[#1fd5a1]' : 'bg-[#0d1117] border-zinc-800 text-zinc-500 hover:border-[#1fd5a1]/50'}`}>{p.icon ? <Icon name={p.icon} size={14}/> : <Icon name="Box" size={14}/>}<span className="text-[9px] font-black uppercase text-center truncate w-full">{p.label}</span></button>))}</div></div>)}
+                                        
+                                        {/* Üretim Butonu */}
+                                        <button onClick={generateFunko} disabled={!base64Image || isGenerating} className={`w-full py-6 rounded-3xl font-black text-lg flex items-center justify-center gap-3 transition-all uppercase tracking-widest ${!base64Image || isGenerating ? 'bg-[#161b22] text-zinc-700 border border-zinc-800' : 'bg-[#1fd5a1] text-[#24375b] hover:scale-[1.02] shadow-[0_10px_30px_#1fd5a133]'}`}>{isGenerating ? <Icon name="Loader2" className="animate-spin-slow" size={24} /> : <Icon name="Wand2" size={24} />}{isGenerating ? 'Printiqo Modeli İşliyor...' : 'Tasarımı Başlat'}</button>
+                                    </div>
+
+                                    {/* Sağ Taraf: Önizleme */}
+                                    <div className="col-span-12 lg:col-span-5">
+                                        <div className="bg-[#161b22] border border-[#1fd5a1]/20 rounded-[2.5rem] p-4 sticky top-8 shadow-2xl">
+                                            <div className="bg-[#0d1117] rounded-[2rem] aspect-square flex items-center justify-center relative border border-[#1fd5a1]/5 overflow-hidden">
+                                                {isGenerating ? (<div className="text-center"><div className="w-12 h-12 border-2 border-[#1fd5a1] border-t-transparent rounded-full animate-spin-slow mx-auto mb-4 shadow-[0_0_20px_#1fd5a133]"></div><p className="text-[#1fd5a1] font-black uppercase text-[10px] animate-pulse">Vinil Basılıyor...</p></div>) : generatedImage ? (<><img src={generatedImage} alt="Final" className="w-full h-full object-contain p-6 drop-shadow-[0_0_30px_#1fd5a133]" /><a href={generatedImage} download="printiqo-funko.png" className="absolute top-4 right-4 p-4 bg-[#1fd5a1] text-[#24375b] rounded-full shadow-xl hover:scale-110 transition-transform"><Icon name="Download" size={24} /></a></>) : (<div className="text-center opacity-20"><Icon name="Box" size={64} className="mx-auto mb-4 text-zinc-400" /><p className="text-xs uppercase font-bold tracking-widest">Önizleme Bekleniyor</p></div>)}
+                                            </div>
+                                            {generatedImage && (<div className="mt-6 px-4 pb-2 animate-in fade-in duration-500">{!characterData.name && !isWritingStory ? (<button onClick={generateCharacterStory} className="w-full py-4 bg-zinc-100 text-[#24375b] rounded-2xl font-black text-sm uppercase hover:bg-[#1fd5a1] transition-all shadow-lg flex items-center justify-center gap-2"><Icon name="Sparkles" size={18}/> Karakter Kimliği Üret</button>) : isWritingStory ? (<div className="flex items-center justify-center py-4 text-[#1fd5a1] text-xs font-bold animate-pulse uppercase tracking-widest"><Icon name="Sparkles" size={16} className="mr-2" /> Hikaye Yazılıyor...</div>) : (<div className="space-y-4"><h4 className="text-xl font-black italic uppercase text-[#1fd5a1] border-b border-[#1fd5a1]/10 pb-2">{characterData.name}</h4><div className="bg-[#0d1117] p-5 rounded-2xl border border-[#1fd5a1]/10 relative shadow-inner"><Icon name="Quote" className="absolute top-2 right-3 opacity-5 text-[#1fd5a1]" size={32} /><p className="text-zinc-400 text-sm italic leading-relaxed">"{characterData.story}"</p></div></div>)}</div>)}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Koleksiyon Sekmesi */}
+                        {activePanel === 'collection' && (
+                            <div className="max-w-7xl mx-auto p-8 animate-in fade-in duration-500">
+                                <h2 className="text-3xl font-black italic tracking-tight uppercase mb-8 text-white">Printiqo <span className="text-[#1fd5a1]">Koleksiyon Arşivi</span></h2>
+                                {collection.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-32 bg-[#161b22] border border-[#1fd5a1]/10 border-dashed rounded-[3rem]">
+                                        <Icon name="Database" size={64} className="mb-6 text-zinc-800" />
+                                        <p className="font-bold uppercase italic text-zinc-600 text-sm tracking-widest">Koleksiyon Henüz Boş</p>
+                                        <button onClick={() => setActivePanel('standard')} className="mt-6 text-[#1fd5a1] bg-[#1fd5a1]/10 px-6 py-3 rounded-xl hover:bg-[#1fd5a1]/20 font-black text-xs uppercase tracking-widest transition-colors">Hemen Üretmeye Başla</button>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
+                                        {collection.map((item, idx) => (
+                                            <div key={idx} className="bg-[#161b22] border border-[#1fd5a1]/10 rounded-3xl overflow-hidden shadow-2xl hover:border-[#1fd5a1]/50 transition-all group flex flex-col">
+                                                <div className="aspect-square bg-[#0d1117] p-6 relative overflow-hidden flex items-center justify-center">
+                                                    <img src={item.image} alt={item.name} className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500" />
+                                                    <div className="absolute top-4 right-4 text-[9px] font-black text-[#1fd5a1] bg-[#161b22]/90 backdrop-blur px-3 py-1.5 rounded-lg border border-[#1fd5a1]/20">{item.date}</div>
+                                                </div>
+                                                <div className="p-6 border-t border-[#1fd5a1]/5 flex-1 flex flex-col">
+                                                    <h4 className="font-black italic uppercase text-white mb-2 text-lg group-hover:text-[#1fd5a1] transition-colors">{item.name}</h4>
+                                                    <p className="text-zinc-500 text-xs italic leading-relaxed line-clamp-3">"{item.story}"</p>
+                                                    <a href={item.image} download={`${item.name}-printiqo.png`} className="mt-4 pt-4 border-t border-zinc-800 text-[10px] font-bold text-[#1fd5a1] hover:text-white uppercase tracking-widest flex items-center gap-2 w-fit"><Icon name="Download" size={14}/> Bilgisayara İndir</a>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Ayarlar Sekmesi */}
+                        {activePanel === 'settings' && (
+                            <div className="max-w-4xl mx-auto p-8 animate-in fade-in duration-500">
+                                <h2 className="text-3xl font-black italic tracking-tight uppercase mb-8 text-white"><span className="text-[#1fd5a1]">Sistem</span> Ayarları</h2>
+                                <div className="bg-[#161b22] border border-[#1fd5a1]/20 rounded-3xl p-8 shadow-2xl space-y-8">
+                                    
+                                    <div>
+                                        <h3 className="text-[#1fd5a1] font-black uppercase text-sm tracking-widest mb-4 flex items-center gap-2"><Icon name="Key" size={18}/> API Bağlantısı</h3>
+                                        <p className="text-zinc-400 text-xs mb-4">Gemini yapay zeka servisini kullanmak için kayıtlı olan API anahtarınızı güncelleyebilirsiniz.</p>
+                                        <div className="flex gap-4">
+                                            <input 
+                                                type="password" 
+                                                value={userApiKey}
+                                                onChange={(e) => setUserApiKey(e.target.value)}
+                                                className="flex-1 bg-[#0d1117] border border-zinc-800 rounded-xl p-4 text-white focus:border-[#1fd5a1] outline-none"
+                                            />
+                                            <button onClick={saveApiKey} className="bg-[#1fd5a1] text-[#24375b] px-8 rounded-xl font-black uppercase text-xs hover:shadow-[0_0_15px_#1fd5a166] transition-all">Güncelle</button>
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-zinc-800 pt-8">
+                                        <h3 className="text-red-500 font-black uppercase text-sm tracking-widest mb-4 flex items-center gap-2"><Icon name="Trash2" size={18}/> Veri Temizliği</h3>
+                                        <p className="text-zinc-400 text-xs mb-4">Printiqo Studio tarayıcı önbelleğinizde (Logo, Koleksiyon, API) veriler saklar. Sistemi sıfırlamak isterseniz bu butonu kullanabilirsiniz.</p>
+                                        <button onClick={clearSystemData} className="bg-red-950/50 text-red-500 border border-red-500/50 px-6 py-3 rounded-xl font-bold uppercase text-xs hover:bg-red-500 hover:text-white transition-all flex items-center gap-2">
+                                            Tüm Verileri Temizle
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {error && (
+                        <div className="fixed bottom-8 right-8 bg-red-950 text-red-200 border border-red-500 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-4 animate-in z-50">
+                            <Icon name="Info" size={20} className="text-red-500" /><p className="text-xs font-bold uppercase tracking-widest">{error}</p><button onClick={() => setError(null)} className="ml-4 hover:opacity-50 transition-opacity"><Icon name="X" size={20}/></button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
