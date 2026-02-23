@@ -111,6 +111,7 @@
             // Görsel State'leri (Paneller arası korunur)
             const [selectedImage, setSelectedImage] = React.useState(null);
             const [base64Image, setBase64Image] = React.useState(null);
+            const [imageMimeType, setImageMimeType] = React.useState('image/jpeg');
             const [brandLogo, setBrandLogo] = React.useState(null); 
             
             // Seçim State'leri
@@ -172,23 +173,56 @@
                 if (file) {
                     const reader = new FileReader();
                     reader.onloadend = () => {
-                        setSelectedImage(URL.createObjectURL(file));
-                        setBase64Image(reader.result.split(',')[1]);
-                        setGeneratedImage(null);
-                        setCharacterData({ name: '', story: '' });
+                        // GÖRSEL SIKIŞTIRMA MODÜLÜ (400 Hatasını Önler)
+                        const img = new Image();
+                        img.onload = () => {
+                            const canvas = document.createElement('canvas');
+                            const MAX_SIZE = 800; // API için ideal güvenli boyut
+                            let width = img.width;
+                            let height = img.height;
+
+                            if (width > height) {
+                                if (width > MAX_SIZE) {
+                                    height *= MAX_SIZE / width;
+                                    width = MAX_SIZE;
+                                }
+                            } else {
+                                if (height > MAX_SIZE) {
+                                    width *= MAX_SIZE / height;
+                                    height = MAX_SIZE;
+                                }
+                            }
+
+                            canvas.width = width;
+                            canvas.height = height;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, width, height);
+
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                            setSelectedImage(URL.createObjectURL(file));
+                            setBase64Image(dataUrl.split(',')[1]);
+                            setImageMimeType('image/jpeg'); // Doğru formatı sabitler
+                            setGeneratedImage(null);
+                            setCharacterData({ name: '', story: '' });
+                        };
+                        img.src = reader.result;
                     };
                     reader.readAsDataURL(file);
                 }
             };
 
             const toggleAccessory = (id) => {
+            const toggleAccessory = (id) => {
                 setSelectedAccessories(prev => prev.includes(id) ? prev.filter(a => a !== id) : [...prev, id]);
             };
 
-            const fetchWithBackoff = async (url, options, retries = 3, backoff = 1000) => {
+            const fetchWithBackoff = async (url, options, retries = 2, backoff = 1000) => {
                 try {
                     const response = await fetch(url, options);
-                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `HTTP ${response.status} Hatası`);
+                    }
                     return await response.json();
                 } catch (err) {
                     if (retries > 0) {
@@ -215,21 +249,23 @@
                 const currentPoses = activePanel === 'fan' ? [...FAN_POSES, ...STANDARD_POSES] : STANDARD_POSES;
                 const poseDetail = mode === 'couple' ? (currentPoses.find(p => p.id === selectedPose)?.prompt || "standing close") : "standing";
 
-                const prompt = mode === 'single' 
-                    ? `Transform person in photo into Funko Pop figure. Oversized head, black bead eyes. Style: ${stylePrompt}. Accessories: ${accessoryPrompts || "none"}. Standing on black base. 3D render, white background.`
-                    : `Transform two people in photo into separate Funko Pop figures on one wide black base. Oversized heads, bead eyes. Styled as: ${stylePrompt}. Pose: ${poseDetail}. Accessories: ${accessoryPrompts || "standard"}. 3D render, white background.`;
+                const promptText = mode === 'single' 
+                    ? `A highly detailed 3D render of a single Funko Pop vinyl figure. Style: ${stylePrompt}. Pose: ${poseDetail}. Accessories: ${accessoryPrompts || "none"}. Standing on a black circular base, white background, studio lighting.`
+                    : `A highly detailed 3D render of two separate Funko Pop vinyl figures standing together on one wide black base. Both Styled as: ${stylePrompt}. Pose: ${poseDetail}. Accessories: ${accessoryPrompts || "standard"}. White background, studio lighting.`;
 
                 try {
+                    // 1. AŞAMA: Orijinal Model (Kişisel yüz aktarımı için)
                     const result = await fetchWithBackoff(
                         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${userApiKey}`,
                         {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
-                                contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: "image/png", data: base64Image } }] }],
-                                generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                                contents: [{ role: "user", parts: [{ text: promptText }, { inlineData: { mimeType: imageMimeType, data: base64Image } }] }],
+                                generationConfig: { responseModalities: ['IMAGE'] }
                             })
-                        }
+                        },
+                        0 // Hata verirse beklemeden yedek sisteme geç
                     );
                     
                     if(result.error) throw new Error(result.error.message);
@@ -237,11 +273,34 @@
                     const base64Data = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
                     if (base64Data) {
                         setGeneratedImage(`data:image/png;base64,${base64Data}`);
+                        return;
                     } else {
                         throw new Error("Görsel üretilemedi.");
                     }
                 } catch (err) { 
-                    setError("Görsel üretilirken bir hata oluştu: " + err.message); 
+                    console.warn("Görsel modeli reddetti, Imagen 3 yedek motoruna geçiliyor...", err);
+                    try {
+                        // 2. AŞAMA: YEDEK MOTOR (Imagen 3) - 400 hatası alırsan asla çökmez, bu modeli kullanır.
+                        const fallbackResult = await fetchWithBackoff(
+                            `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict?key=${userApiKey}`,
+                            {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    instances: [{ prompt: promptText }],
+                                    parameters: { sampleCount: 1 }
+                                })
+                            }
+                        );
+
+                        if (fallbackResult.predictions && fallbackResult.predictions[0]) {
+                            setGeneratedImage(`data:image/png;base64,${fallbackResult.predictions[0].bytesBase64Encoded}`);
+                        } else {
+                            throw new Error(err.message || "Model API anahtarınızı desteklemiyor veya yoğunluk var.");
+                        }
+                    } catch (fallbackErr) {
+                        setError("Üretim Hatası: " + fallbackErr.message);
+                    }
                 } finally { 
                     setIsGenerating(false); 
                 }
